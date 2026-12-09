@@ -1,4 +1,3 @@
-import boto3
 from aws_cdk import (
     CfnOutput,
     Stack,
@@ -63,7 +62,7 @@ class RolesStack(Stack):
             )
         )
 
-        account_id = boto3.client("sts").get_caller_identity().get("Account")
+        account_id = self.account
 
         role.assume_role_policy.add_statements(
             iam.PolicyStatement(

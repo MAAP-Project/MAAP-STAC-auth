@@ -15,3 +15,6 @@ cdk.out/
 
 .DS_Store
 .*cache
+
+# Node.js
+node_modules/
