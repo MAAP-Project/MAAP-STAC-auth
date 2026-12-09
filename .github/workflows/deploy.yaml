@@ -61,8 +61,8 @@ jobs:
           aws-region: ${{ inputs.aws_region || vars.AWS_REGION }}
 
       - name: CDK Synth
-        run: npm run synth
+        run: uv run npm run synth
 
       - name: CDK Deploy
         if: github.event_name == 'workflow_dispatch'
-        run: npm run deploy
+        run: uv run npm run deploy

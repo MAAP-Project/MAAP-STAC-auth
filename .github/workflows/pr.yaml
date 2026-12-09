@@ -47,4 +47,4 @@ jobs:
           aws-region: us-west-2
 
       - name: CDK Diff
-        run: npm run diff -- --ci
+        run: uv run npm run diff -- --ci
