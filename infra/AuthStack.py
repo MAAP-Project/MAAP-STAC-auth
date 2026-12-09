@@ -219,6 +219,7 @@ class AuthStack(Stack):
             policy=cr.AwsCustomResourcePolicy.from_sdk_calls(
                 resources=cr.AwsCustomResourcePolicy.ANY_RESOURCE,
             ),
+            install_latest_aws_sdk=False,
         )
 
         return describe_cognito_user_pool_client.get_response_field(
