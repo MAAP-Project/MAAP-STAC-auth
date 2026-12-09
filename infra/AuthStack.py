@@ -4,12 +4,12 @@ from enum import StrEnum
 from typing import Any
 
 from aws_cdk import (
+    CfnJson,
     CfnOutput,
     RemovalPolicy,
     SecretValue,
     Stack,
     aws_cognito as cognito,
-    aws_cognito_identitypool_alpha as cognito_id_pool,
     aws_iam as iam,
     aws_s3 as s3,
     aws_secretsmanager as secretsmanager,
@@ -61,13 +61,13 @@ class AuthStack(Stack):
             self,
             "identitypool_id",
             export_name=f"{stack_name}-identitypool-id",
-            value=self.identitypool.identity_pool_id,
+            value=self.identitypool.ref,
         )
         CfnOutput(
             self,
             "identitypool_arn",
             export_name=f"{stack_name}-identitypool-arn",
-            value=self.identitypool.identity_pool_arn,
+            value=cognito.CfnIdentityPool.arn_for_identity_pool(self.identitypool),
         )
         CfnOutput(
             self,
@@ -94,32 +94,84 @@ class AuthStack(Stack):
         self,
         userpool: cognito.UserPool,
         auth_provider_client: cognito.UserPoolClient,
-    ) -> cognito_id_pool.IdentityPool:
-        userpool_provider = cognito_id_pool.UserPoolAuthenticationProvider(
-            user_pool=userpool,
-            user_pool_client=auth_provider_client,
-        )
-
+    ) -> cognito.CfnIdentityPool:
         stack = Stack.of(self)
 
-        return cognito_id_pool.IdentityPool(
+        identity_pool = cognito.CfnIdentityPool(
             self,
             "identity_pool",
             identity_pool_name=f"{stack.stack_name} IdentityPool",
-            authentication_providers=cognito_id_pool.IdentityPoolAuthenticationProviders(
-                user_pools=[userpool_provider],
-            ),
-            role_mappings=[
-                cognito_id_pool.IdentityPoolRoleMapping(
-                    provider_url=cognito_id_pool.IdentityPoolProviderUrl.user_pool(
-                        f"cognito-idp.{stack.region}.{stack.url_suffix}/"
-                        f"{userpool.user_pool_id}:{auth_provider_client.user_pool_client_id}"
-                    ),
-                    use_token=True,
-                    mapping_key="userpool",
+            allow_unauthenticated_identities=True,
+            cognito_identity_providers=[
+                cognito.CfnIdentityPool.CognitoIdentityProviderProperty(
+                    client_id=auth_provider_client.user_pool_client_id,
+                    provider_name=userpool.user_pool_provider_name,
+                    server_side_token_check=True,
                 )
             ],
         )
+
+        authenticated_role = iam.Role(
+            self,
+            "authenticated-role",
+            assumed_by=iam.FederatedPrincipal(
+                "cognito-identity.amazonaws.com",
+                conditions={
+                    "StringEquals": {
+                        "cognito-identity.amazonaws.com:aud": identity_pool.ref,
+                    },
+                    "ForAnyValue:StringLike": {
+                        "cognito-identity.amazonaws.com:amr": "authenticated"
+                    },
+                },
+                assume_role_action="sts:AssumeRoleWithWebIdentity",
+            ),
+        )
+
+        unauthenticated_role = iam.Role(
+            self,
+            "unauthenticated-role",
+            assumed_by=iam.FederatedPrincipal(
+                "cognito-identity.amazonaws.com",
+                conditions={
+                    "StringEquals": {
+                        "cognito-identity.amazonaws.com:aud": identity_pool.ref,
+                    },
+                    "ForAnyValue:StringLike": {
+                        "cognito-identity.amazonaws.com:amr": "unauthenticated"
+                    },
+                },
+                assume_role_action="sts:AssumeRoleWithWebIdentity",
+            ),
+        )
+
+        provider_url = (
+            f"cognito-idp.{stack.region}.{stack.url_suffix}/{userpool.user_pool_id}"
+        )
+        role_mappings = CfnJson(
+            self,
+            "identity-pool-role-mappings",
+            value={
+                provider_url: {
+                    "Type": "Token",
+                    "IdentityProvider": provider_url,
+                    "AmbiguousRoleResolution": "Deny",
+                }
+            },
+        )
+
+        cognito.CfnIdentityPoolRoleAttachment(
+            self,
+            "identity-pool-role-attachment",
+            identity_pool_id=identity_pool.ref,
+            roles={
+                "authenticated": authenticated_role.role_arn,
+                "unauthenticated": unauthenticated_role.role_arn,
+            },
+            role_mappings=role_mappings,
+        )
+
+        return identity_pool
 
     def _add_domain(self, userpool: cognito.UserPool) -> cognito.UserPoolDomain:
         """
@@ -332,7 +384,7 @@ class AuthStack(Stack):
         description: str,
         bucket_permissions: dict[str, BucketPermissions],
     ) -> cognito.CfnUserPoolGroup:
-        identity_pool_id = self.identitypool.identity_pool_id
+        identity_pool_id = self.identitypool.ref
         role = iam.Role(
             self,
             f"{group_name}_role",

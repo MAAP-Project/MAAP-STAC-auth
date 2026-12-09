@@ -1,0 +1,13 @@
+{
+  "name": "maap-stac-auth",
+  "private": true,
+  "dependencies": {
+    "aws-cdk": "2.1149.0"
+  },
+  "scripts": {
+    "cdk": "cdk",
+    "diff": "cdk diff",
+    "synth": "cdk synth",
+    "deploy": "cdk deploy --require-approval never --all"
+  }
+}

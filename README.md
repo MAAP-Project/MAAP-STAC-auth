@@ -18,10 +18,11 @@ First, ensure you have [uv](https://docs.astral.sh/uv/getting-started/installati
 ### 2. Development Setup
 
 1. **Fork and clone** the repository.
-2. **Install project dependencies** (this automatically sets up a virtual environment):
+2. **Install project dependencies** (this automatically sets up a virtual environment and the pinned CDK CLI):
 
    ```bash
    uv sync
+   npm ci
    ```
 
 3. **Install the pre-commit hooks** so your code is automatically linted before every commit:

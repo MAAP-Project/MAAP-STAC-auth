@@ -5,7 +5,6 @@ description = "IaC for authentication and common IAM roles used for the MAAP STA
 readme = "README.md"
 requires-python = ">=3.12"
 dependencies = [
-    "aws-cdk-aws-cognito-identitypool-alpha==2.186.0a0",
     "aws-cdk-lib==2.275.0",
     "boto3>=1.37.4",
     "boto3-stubs[cognito-identity,cognito-idp]>=1.37.4",
